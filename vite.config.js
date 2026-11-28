@@ -38,7 +38,7 @@ function resolveWasmDir(rootDir) {
     // Optional npm package fallback for standalone builds
   }
   candidates.push(rootDir);
-  return candidates.find((d) => fs.existsSync(path.join(d, 'cotilla.wasm.gz')) || fs.existsSync(path.join(d, 'cotilla.wasm'))) || rootDir;
+  return candidates.find((d) => fs.existsSync(path.join(d, 'cotilla.wasm'))) || rootDir;
 }
 
 const VIRTUAL_WASM_ID = '\0cotilla-wasm-gzip';
@@ -54,16 +54,12 @@ const gzipWasmPlugin = (rootDir) => ({
   load(id) {
     if (id === VIRTUAL_WASM_ID || id.includes('cotilla.wasm')) {
       const wasmDir = resolveWasmDir(rootDir);
-      const gzPath = path.join(wasmDir, 'cotilla.wasm.gz');
       const rawPath = path.join(wasmDir, 'cotilla.wasm');
-      let gzipped;
-      if (fs.existsSync(gzPath)) {
-        gzipped = fs.readFileSync(gzPath);
-      } else if (fs.existsSync(rawPath)) {
-        gzipped = zlib.gzipSync(fs.readFileSync(rawPath), { level: 9 });
-      } else {
+      if (!fs.existsSync(rawPath)) {
         throw new Error(`cotilla.wasm not found (checked COTILLA_WASM_DIR, ../dist/wasm, @datf/cotilla-wasm, ${rootDir})`);
       }
+      console.info(`[cotilla-bootstrap] using cotilla.wasm from ${rawPath}`);
+      const gzipped = zlib.gzipSync(fs.readFileSync(rawPath), { level: 9 });
       const b64 = gzipped.toString('base64');
       const dataUri = `data:application/wasm;encoding=gzip;base64,${b64}`;
       return `export default ${JSON.stringify(dataUri)};`;

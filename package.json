@@ -18,5 +18,8 @@
     "html-minifier-terser": "^7.2.0",
     "vite": "^8.3.8",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "dependencies": {
+    "@datf/cotilla-wasm": "^0.0.1"
   }
 }
