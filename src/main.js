@@ -310,7 +310,7 @@ function connectSignaling() {
       if (window.cotilla.addGatewayPeer) {
         window.cotilla.addGatewayPeer(msg.peer);
       }
-      if (Array.isArray(msg.ice_servers) && msg.ice_servers.length > 0) {
+      if (Array.isArray(msg.ice_servers)) {
         activeIceServers = msg.ice_servers;
         if (window.cotilla.setICEServers) {
           window.cotilla.setICEServers(JSON.stringify(msg.ice_servers));
