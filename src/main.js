@@ -41,8 +41,28 @@ let joinRes = null;
 let wasmBytes = null;
 let wasmModule = null;
 let pollInterval = null;
-let gatewayWatchdog = null;
+let reconnectTimer = null;
 let activeIceServers = [{ urls: DEFAULT_STUN_SERVERS }];
+
+function clearReconnectTimer() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function scheduleSignalingReconnect(delayMs) {
+  if (downloadedBundle || ws || reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (downloadedBundle || ws) return;
+    if (window.cotilla?.hasGatewayConn?.()) {
+      window.cotilla.queryPeers?.();
+      return;
+    }
+    connectSignaling();
+  }, delayMs);
+}
 
 async function getWasmBytes() {
   if (wasmBytes) return wasmBytes;
@@ -156,11 +176,8 @@ async function bootstrap() {
 
   window.cotilla.setOnOpen((addr) => {
     console.debug('[bootstrap] WebRTC peer open:', addr);
-    if (gatewayWatchdog) {
-      clearTimeout(gatewayWatchdog);
-      gatewayWatchdog = null;
-    }
     if (window.cotilla.isGatewayPeer && window.cotilla.isGatewayPeer(addr)) {
+      clearReconnectTimer();
       console.debug('[bootstrap] gateway peer open, querying peers:', addr);
       if (window.cotilla.addGatewayPeer) window.cotilla.addGatewayPeer(addr);
       if (window.cotilla.addPeer) window.cotilla.addPeer(addr);
@@ -178,9 +195,12 @@ async function bootstrap() {
   if (window.cotilla.setOnPeerLeft) {
     window.cotilla.setOnPeerLeft((addr) => {
       console.debug('[bootstrap] peer left:', addr);
-      if (!downloadedBundle && !ws) {
-        setTimeout(connectSignaling, 2000);
+      if (downloadedBundle) return;
+      if (window.cotilla?.hasGatewayConn?.()) {
+        window.cotilla.queryPeers?.();
+        return;
       }
+      scheduleSignalingReconnect(2000);
     });
   }
 
@@ -191,10 +211,7 @@ async function bootstrap() {
       clearInterval(pollInterval);
       pollInterval = null;
     }
-    if (gatewayWatchdog) {
-      clearTimeout(gatewayWatchdog);
-      gatewayWatchdog = null;
-    }
+    clearReconnectTimer();
 
     console.debug('[bootstrap] validating publisher signature & digest...');
     const verifyRes = JSON.parse(
@@ -260,6 +277,7 @@ let wsIntentionalClose = false;
 
 function connectSignaling() {
   if (downloadedBundle) return;
+  clearReconnectTimer();
 
   const signalingUrl = resolveSignalingUrl();
 
@@ -337,16 +355,7 @@ function connectSignaling() {
         ws.close();
       } catch {}
       ws = null;
-      if (gatewayWatchdog) clearTimeout(gatewayWatchdog);
-      gatewayWatchdog = setTimeout(() => {
-        gatewayWatchdog = null;
-        if (downloadedBundle) return;
-        const hasGW = window.cotilla && window.cotilla.hasGatewayConn && window.cotilla.hasGatewayConn();
-        if (!hasGW && !ws) {
-          console.debug('[bootstrap] WebRTC gateway did not open within 8s, retrying signaling...');
-          connectSignaling();
-        }
-      }, 8000);
+      scheduleSignalingReconnect(8000);
       return;
     }
   };
@@ -360,7 +369,7 @@ function connectSignaling() {
     ws = null;
     if (!intentional && !downloadedBundle) {
       console.debug('[bootstrap] signaling closed, retrying in 2s...');
-      setTimeout(connectSignaling, 2000);
+      scheduleSignalingReconnect(2000);
     }
   };
 }
