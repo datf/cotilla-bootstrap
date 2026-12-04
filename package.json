@@ -20,6 +20,6 @@
     "vite-plugin-singlefile": "^2.3.4"
   },
   "dependencies": {
-    "@datf/cotilla-wasm": "^0.0.4"
+    "@datf/cotilla-wasm": "^0.0.5"
   }
 }
