@@ -293,6 +293,7 @@ let wsIntentionalClose = false;
 
 function connectSignaling() {
   if (downloadedBundle) return;
+  if (gatewayPeerAddr && window.cotilla?.hasPendingPeer?.(gatewayPeerAddr)) return;
   clearReconnectTimer();
 
   const signalingUrl = resolveSignalingUrl();
